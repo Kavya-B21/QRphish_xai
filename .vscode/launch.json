@@ -1,0 +1,27 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Detect URL",
+      "type": "python",
+      "request": "launch",
+      "module": "qrphish.cli",
+      "args": [
+        "detect",
+        "--input",
+        "https://bit.ly/example"
+      ]
+    },
+    {
+      "name": "Scan QR",
+      "type": "python",
+      "request": "launch",
+      "module": "qrphish.cli",
+      "args": [
+        "scan",
+        "--image",
+        "samples/qr_url.png"
+      ]
+    }
+  ]
+}

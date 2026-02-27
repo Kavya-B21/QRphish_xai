@@ -1,0 +1,11 @@
+pillow==10.4.0
+opencv-python==4.10.0.84
+tldextract==5.1.2
+requests==2.32.3
+urllib3==2.2.2
+joblib==1.4.2
+numpy==1.26.4
+scikit-learn==1.5.1
+python-dateutil==2.9.0.post0
+flask==3.0.0
+flask-cors==4.0.0

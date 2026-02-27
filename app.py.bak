@@ -1,0 +1,80 @@
+import streamlit as st
+from qrphish.qrdecode import decode_qr
+from qrphish.payloads import parse
+from qrphish.urltools import normalize_url, resolve_redirects
+from qrphish.heuristic import evaluate
+from qrphish.explain import summarize_heuristic
+from qrphish.ml.model import predict_with_explain
+import os
+import joblib   # ✅ added
+
+st.set_page_config(page_title="QR Phishing Detection", page_icon="🔍")
+
+st.title("🔍 QR Phishing Detection with Explainable AI")
+
+st.markdown("""
+This app scans **URLs or QR codes** and classifies them as:
+- ✅ **Benign (Safe)**
+- 🚨 **Malicious (Phishing)**
+
+It uses both **heuristics** (rule-based) and **Machine Learning** with **Explainable AI**.
+""")
+
+# Sidebar controls
+mode = st.sidebar.radio("Choose detection mode:", ["Heuristic", "ML + Explainable AI"])
+model_path = "models/logreg.joblib"
+
+if mode == "ML + Explainable AI":
+    if os.path.exists(model_path):
+        model = joblib.load(model_path)   # ✅ fixed
+    else:
+        st.sidebar.warning("⚠️ ML model not trained yet. Please run training first.")
+        model = None
+else:
+    model = None
+
+choice = st.radio("Choose input method:", ["Paste URL", "Upload QR Image"])
+
+def analyze_url(url: str):
+    """Run detection pipeline on a URL."""
+    norm = normalize_url(url)
+    final, hops = resolve_redirects(norm)
+
+    st.write(f"**URL:** {url}")
+    st.write(f"**Normalized:** {norm}")
+    st.write(f"**Final (after redirects):** {final} (hops={hops})")
+
+    if mode == "Heuristic":
+        result, details = evaluate(final)
+        st.subheader(f"Heuristic => {result} (total score={details['total']})")
+        st.json(details)
+
+    elif model_path and os.path.exists(model_path):
+        result, contribs = predict_with_explain(final, model_path)
+        st.subheader(f"ML => {result}")
+        st.json(contribs)
+    else:
+        st.error("No ML model available. Please train first.")
+
+# Paste URL
+if choice == "Paste URL":
+    url = st.text_input("Enter a URL:")
+    if st.button("Analyze") and url:
+        analyze_url(url)
+
+# Upload QR Image
+else:
+    uploaded = st.file_uploader("Upload a QR Code Image", type=["png", "jpg", "jpeg"])
+    if uploaded:
+        with open("temp.png", "wb") as f:
+            f.write(uploaded.read())
+        payloads = decode_qr("temp.png")
+        if not payloads:
+            st.error("No QR code detected in image.")
+        else:
+            for payload in payloads:
+                parsed = parse(payload)
+                if parsed.type == "url" and parsed.primary:
+                    analyze_url(parsed.primary)
+                else:
+                    st.info(f"Non-URL payload detected: {parsed}")
